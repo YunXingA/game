@@ -180,7 +180,7 @@ var FIELDS=[
   ['enemyGap','敌人生成间隔(秒)',0.8,8,0.1,1],
   ['spdMul','敌人速度倍率',0.5,2,0.05,2],
   ['wallCap','紫墙同屏上限',0,12,1,0],
-  ['wallGap','紫墙空投间隔(秒)',2,12,0.5,1]
+  ['wallGap','紫墙空投间隔(秒)',1,12,0.5,1]
 ];
 function presetVals(p){var o={};for(var i=0;i<FIELDS.length;i++)o[FIELDS[i][0]]=p[FIELDS[i][0]];return o;}
 function loadCfg(){
@@ -981,7 +981,7 @@ document.addEventListener('click',function(e){
   if(act==='start'||act==='again'){reset();setState(ST.PLAY);}
   else if(act==='settings'){buildDiffUI();setState(ST.SET);}
   else if(act==='records'){renderRecords();setState(ST.REC);}
-  else if(act==='back'){setState(ST.MENU);}
+  else if(act==='back'){if(state===ST.SET){syncDiffFromInputs();applyDiffUI();}setState(ST.MENU);}
   else if(act==='exit'){
     setState(ST.EXIT);
     window.cancelAnimationFrame(raf);
@@ -1048,7 +1048,10 @@ $('diffGrid').addEventListener('input',function(e){
     if(FIELDS[i][0]===fk){
       var v=parseFloat(t.value);
       if(isNaN(v))return;
-      diff[fk]=clamp(v,FIELDS[i][2],FIELDS[i][3]);
+      var cv=clamp(v,FIELDS[i][2],FIELDS[i][3]);
+      diff[fk]=cv;
+      /* 输入越界时把钳制后的值写回输入框，保证“看到的=生效的” */
+      if(cv!==v)t.value=FIELDS[i][5]?cv.toFixed(FIELDS[i][5]):String(cv);
       break;
     }
   }
@@ -1060,6 +1063,23 @@ $('diffGrid').addEventListener('input',function(e){
     chips[j].className='chip'+(k==='custom'?' custom':'')+((cur&&cur.key===k)||(k==='custom'&&!cur)?' on':'');
   }
 });
+/* 手机输入法有时只发 change，不发 input；离开设置页时也统一回读一次 */
+function syncDiffFromInputs(){
+  var inputs=$('diffGrid').querySelectorAll('input'),j,i;
+  for(j=0;j<inputs.length;j++){
+    var fk=inputs[j].getAttribute('data-field');
+    if(!fk)continue;
+    var v=parseFloat(inputs[j].value);
+    for(i=0;i<FIELDS.length;i++){
+      if(FIELDS[i][0]===fk){
+        if(!isNaN(v))diff[fk]=clamp(v,FIELDS[i][2],FIELDS[i][3]);
+        break;
+      }
+    }
+  }
+  saveCfg();
+}
+$('diffGrid').addEventListener('change',function(){syncDiffFromInputs();applyDiffUI();});
 function applyCfgUI(){
   $('sSens').value=cfg.sens;$('sSensV').textContent=Number(cfg.sens).toFixed(1)+'x';
   $('sQual').value=String(cfg.quality);
